@@ -15,7 +15,7 @@ final class Router {
             if($q!==''){$where.=' AND (c.title LIKE ? OR c.code LIKE ? OR c.description LIKE ?)';$params=array_merge($params,array_fill(0,3,'%'.$q.'%'));}
             if($category!==''){$where.=' AND c.category=?';$params[]=$category;}
             if(in_array($level,['voc1','voc2','public'],true)){$where.=" AND c.level IN ('all',?)";$params[]=$level;}
-            $courses=DB::all("SELECT c.*,u.name AS teacher_name,(SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id) AS lesson_count FROM courses c JOIN users u ON u.id=c.teacher_id WHERE $where ORDER BY c.id DESC LIMIT 100",$params);
+            $courses=DB::all("SELECT c.*,u.name AS teacher_name,".Catalog::metricsSql()." FROM courses c JOIN users u ON u.id=c.teacher_id WHERE $where ORDER BY c.id DESC LIMIT 100",$params);
             $categories=DB::all('SELECT name AS category FROM categories ORDER BY name,id');
             view($path==='/'?'catalog':'course-catalog',array_merge(compact('courses','categories','q','category','level','homeSections'),$path==='/'?Catalog::featured():[]));return;
         }
@@ -25,6 +25,7 @@ final class Router {
         if(preg_match('#^/courses/(\d+)$#',$path,$m)){
             $course=Learning::course((int)$m[1]);$user=Auth::user();
             if($course['status']!=='published' && !($user && ($user['role']==='admin'||(int)$course['teacher_id']===(int)$user['id']||Learning::enrolled((int)$user['id'],(int)$course['id']))))abort(404,'ไม่พบรายวิชา');
+            Catalog::visit($course);
             $lessons=Learning::lessons((int)$course['id'],(int)($user['id']??0));view('course',compact('course','lessons'));return;
         }
         if($path==='/admin/homepage'){Auth::require(['admin']);view('homepage-settings',['sections'=>Homepage::sections()]);return;}
@@ -56,8 +57,17 @@ final class Router {
         if($path==='/teach'){Auth::require(['teacher','admin']);view('teaching');return;}
         if($path==='/teach/ai-connections'){Auth::require(['teacher','admin']);view('ai-connections');return;}
         if($path==='/teach/new'){Auth::require(['teacher','admin']);view('editor',['course'=>null]);return;}
+        if(preg_match('#^/teach/(\d+)/delete$#',$path,$m)){$course=Learning::manage((int)$m[1]);view('course-delete',compact('course'));return;}
         if(preg_match('#^/teach/(\d+)$#',$path,$m)){$course=Learning::manage((int)$m[1]);view('editor',compact('course'));return;}
         if(preg_match('#^/teach/(\d+)/students$#',$path,$m)){$course=Learning::manage((int)$m[1]);view('students',compact('course'));return;}
+        if(preg_match('#^/teach/lessons/(\d+)/edit$#',$path,$m)){
+            $lesson=Learning::lesson((int)$m[1],false);$course=Learning::manage((int)$lesson['course_id']);
+            Learning::curriculumEditable((int)$course['id']);view('lesson-edit',compact('lesson','course'));return;
+        }
+        if(preg_match('#^/teach/questions/(\d+)/edit$#',$path,$m)){
+            $question=Quiz::question((int)$m[1]);$lesson=Learning::lesson((int)$question['lesson_id'],false);
+            Learning::curriculumEditable((int)$lesson['course_id']);view('question-edit',compact('question','lesson'));return;
+        }
         if(preg_match('#^/teach/quizzes/(\d+)$#',$path,$m)){$lesson=Learning::lesson((int)$m[1],false);Learning::manage((int)$lesson['course_id']);if($lesson['kind']!=='quiz')abort(404,'ไม่พบแบบทดสอบ');view('questions',compact('lesson'));return;}
         if($path==='/admin/banners'){Auth::require(['admin']);view('banners',['banners'=>Banner::all()]);return;}
         if($path==='/admin/ai-providers'){Auth::require(['admin']);view('ai-providers');return;}

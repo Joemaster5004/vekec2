@@ -30,7 +30,7 @@ $submissions = DB::all('SELECT s.*,u.name,l.title,l.pass_score FROM submissions 
             </thead>
             <tbody><?php foreach ($students as $s): $p = Learning::completion((int)$s['id'], (int)$course['id']); ?><tr>
                         <td><strong><?= e($s['name']) ?></strong><small><?= e($s['email'] ?? 'ยืนยันตัวตนด้วย ThaID') ?></small></td>
-                        <td><?= levelLabel($s['level']) ?></td>
+                        <td><?= (\App\Users::LEVELS[$s['level']] ?? levelLabel($s['level'])) ?></td>
                         <td><?= dateThai($s['enrolled_at']) ?></td>
                         <td>
                             <div class="progress-label"><span><?= $p['completed'] ?>/<?= $p['total'] ?> กิจกรรม</span><strong><?= $p['percent'] ?>%</strong></div><progress value="<?= $p['percent'] ?>" max="100"></progress>

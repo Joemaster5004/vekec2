@@ -14,7 +14,7 @@ $locked = $course && (bool)DB::one('SELECT id FROM enrollments WHERE course_id=?
         <div class="eyebrow dark">COURSE BUILDER</div>
         <h1><?= $title ?></h1>
         <p><?= $course ? e($course['title']) : 'เริ่มจากข้อมูลรายวิชา แล้วเพิ่มกิจกรรมการเรียนรู้' ?></p>
-    </div><?php if ($course): ?><div class="button-row"><a href="/courses/<?= $course['id'] ?>" class="button outline">ดูตัวอย่าง</a><a href="/teach/<?= $course['id'] ?>/students" class="button"><?= icon('users') ?>ผู้เรียน</a></div><?php endif; ?>
+    </div><?php if ($course): ?><div class="button-row"><a href="/teach/<?= $course['id'] ?>/delete" class="button outline danger-text">ลบรายวิชา</a><a href="/courses/<?= $course['id'] ?>" class="button outline">ดูตัวอย่าง</a><a href="/teach/<?= $course['id'] ?>/students" class="button"><?= icon('users') ?>ผู้เรียน</a></div><?php endif; ?>
 </div>
 <div class="editor-grid">
     <div>
@@ -33,22 +33,12 @@ $locked = $course && (bool)DB::one('SELECT id FROM enrollments WHERE course_id=?
                 </div><?php if ($locked): ?><div class="notice">มีผู้เรียนแล้ว โครงสร้างบทเรียนและข้อสอบจะคงไว้เพื่อรักษาประวัติการเรียน หากต้องการปรับหลักสูตรให้สร้างรายวิชารุ่นใหม่</div><?php endif; ?><?php $lessons = Learning::lessons((int)$course['id']);
                                                                                                                                                                                                             foreach ($lessons as $i => $l): ?><div class="lesson-row"><span class="lesson-number"><?= $i + 1 ?></span>
                         <div class="lesson-row-text"><strong><?= e($l['title']) ?></strong><small><?= ['article' => 'บทเรียน', 'video' => 'วิดีโอ', 'assignment' => 'ใบงาน / แบบฝึกหัด', 'quiz' => 'แบบทดสอบ'][$l['kind']] ?><?= $l['require_watch'] ? ' · บังคับดูจนจบ' : '' ?></small></div>
-                        <div class="button-row"><?php if ($l['kind'] === 'quiz'): ?><a class="button small outline" href="/teach/quizzes/<?= $l['id'] ?>">ข้อสอบ</a><?php endif; ?><a class="icon-button" href="/learn/<?= $l['id'] ?>" aria-label="ดูตัวอย่างบทเรียน"><?= icon('play') ?></a><?php if (!$locked): ?><form method="post" action="/teach/lessons/<?= $l['id'] ?>/delete" data-confirm="ลบบทเรียนนี้? รายวิชาจะกลับเป็นฉบับร่าง"><?= csrfField() ?><button class="text-button danger-text">ลบ</button></form><?php endif; ?></div>
+                        <div class="button-row"><?php if ($l['kind'] === 'quiz'): ?><a class="button small outline" href="/teach/quizzes/<?= $l['id'] ?>">ข้อสอบ</a><?php endif; ?><a class="icon-button" href="/learn/<?= $l['id'] ?>" aria-label="ดูตัวอย่างบทเรียน"><?= icon('play') ?></a><?php if (!$locked): ?><a class="button small outline" href="/teach/lessons/<?= $l['id'] ?>/edit">แก้ไข</a><form method="post" action="/teach/lessons/<?= $l['id'] ?>/delete" data-confirm="ลบบทเรียนนี้? รายวิชาจะกลับเป็นฉบับร่าง"><?= csrfField() ?><button class="text-button danger-text">ลบ</button></form><?php endif; ?></div>
                     </div><?php endforeach; ?><?php if (!$lessons): ?><p class="form-hint">ยังไม่มีบทเรียน เพิ่มกิจกรรมแรกด้านล่าง</p><?php endif; ?>
             </section>
             <?php if (!$locked): ?><section class="panel">
                     <h2>เพิ่มกิจกรรมการเรียนรู้</h2>
-                    <form class="form-stack" method="post" action="/teach/<?= $course['id'] ?>/lessons" enctype="multipart/form-data" id="lesson-builder"><?= csrfField() ?><label>ประเภทกิจกรรม<select name="kind" id="lesson-kind">
-                                <option value="article">บทเรียน / เอกสารเนื้อหา</option>
-                                <option value="video">วิดีโอ</option>
-                                <option value="assignment">ใบงาน / แบบฝึกหัดที่ครูตรวจ</option>
-                                <option value="quiz">ข้อสอบปรนัย ตรวจอัตโนมัติ</option>
-                            </select></label><label>ชื่อกิจกรรม<input name="title" required maxlength="240"></label><input type="hidden" name="body_format" value="text">
-                        <div class="rich-field"><label for="lesson-body" id="lesson-body-label">เนื้อหา / คำชี้แจง</label><textarea id="lesson-body" class="rich-editor" data-course-id="<?= (int)$course['id'] ?>" name="body" maxlength="200000" rows="8" placeholder="เขียนเนื้อหา คำชี้แจง ใบงาน หรือแบบฝึกหัด พร้อมแทรกรูปภาพ"></textarea><small class="form-hint">จัดรูปแบบหัวข้อ สี รายการ และแทรกรูปภาพ JPG, PNG หรือ WebP ไม่เกิน 5 MB ต่อภาพ</small></div><label>เอกสารแนบ (ถ้ามี)<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"><small>PDF, JPG, PNG ไม่เกิน 10 MB</small></label>
-                        <div data-for-kind="video" hidden class="form-stack"><label>อัปโหลดวิดีโอ MP4<input type="file" name="video" accept=".mp4,video/mp4"><small>ไม่เกิน 256 MB ระบบอ่านความยาวไฟล์ให้อัตโนมัติ</small></label><label>หรือใส่ลิงก์วิดีโอ HTTPS<input type="url" name="external_url" placeholder="https://www.youtube.com/watch?v=..."></label><label>ความยาววิดีโอภายนอก (วินาที)<input type="number" name="duration_seconds" min="0" max="43200" value="0"><small>กรอกให้ตรงกับวิดีโอจริง สำหรับการบังคับดู MP4 ภายนอกหรือ YouTube</small></label><label class="check-label"><input type="checkbox" name="require_watch">บังคับดูวิดีโอจนจบก่อนผ่านกิจกรรมนี้</label></div>
-                        <div data-for-kind="quiz assignment" hidden class="form-stack"><label>คะแนนผ่าน (%)<input name="pass_score" type="number" min="1" max="100" value="60"></label></div>
-                        <div data-for-kind="quiz" hidden class="form-grid"><label>เวลาสอบ (นาที)<input name="time_limit" type="number" min="1" max="240" value="30"></label><label>จำนวนครั้งที่ทำได้<input name="max_attempts" type="number" min="1" max="20" value="3"></label></div><button class="button"><?= icon('plus') ?>เพิ่มกิจกรรม</button>
-                    </form>
+                    <?php require __DIR__.'/lesson-form.php'; ?>
                 </section><?php endif;
                     endif; ?>
     </div>

@@ -162,6 +162,12 @@ try {
         DB::run('INSERT INTO schema_migrations(version) VALUES(?)',[$version]);
         echo "Applied department video view counters. Existing certificates preserved.\n";
     }
+    $version='012_teacher_member_level';
+    if(!DB::one('SELECT version FROM schema_migrations WHERE version=?',[$version])) {
+        DB::run("ALTER TABLE users MODIFY COLUMN level ENUM('voc1','voc2','public','teacher') NOT NULL DEFAULT 'public'");
+        DB::run('INSERT INTO schema_migrations(version) VALUES(?)',[$version]);
+        echo "Applied administrator-assigned teacher member level. Existing member levels preserved.\n";
+    }
     echo "Schema is up to date.\n";
 } finally {
     DB::one("SELECT RELEASE_LOCK('vekec_schema_migrations')");

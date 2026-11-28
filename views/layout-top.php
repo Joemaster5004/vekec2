@@ -21,14 +21,14 @@ require_once __DIR__ . '/icons.php';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;450;500;550;600;650;700;750&display=swap" rel="stylesheet"><?php if (!empty($richEditor)): ?>
-        <link rel="stylesheet" href="/assets/vendor/quill/quill.snow.css"><?php endif; ?>
+        <link rel="stylesheet" href="/assets/vendor/quill/quill.snow.css?v=<?= filemtime(dirname(__DIR__).'/public/assets/vendor/quill/quill.snow.css') ?>"><?php endif; ?>
     <link rel="stylesheet" href="/assets/app.css?v=<?= filemtime(dirname(__DIR__).'/public/assets/app.css') ?>"><?php if (!empty($certificateAssets)): ?>
         <link rel="stylesheet" href="/assets/certificate.css?v=<?= filemtime(dirname(__DIR__).'/public/assets/certificate.css') ?>">
         <script src="/assets/certificate-layout.js" defer></script><?php endif; ?>
-    <link rel="stylesheet" href="/assets/rich-editor.css">
+    <link rel="stylesheet" href="/assets/rich-editor.css?v=<?= filemtime(dirname(__DIR__).'/public/assets/rich-editor.css') ?>">
     <script src="/assets/jquery.min.js" defer></script>
-    <script src="/assets/app.js?v=<?= filemtime(dirname(__DIR__).'/public/assets/app.js') ?>" defer></script><?php if (!empty($certificateDesigner)): ?><script src="/assets/certificate-designer.js?v=<?= filemtime(dirname(__DIR__).'/public/assets/certificate-designer.js') ?>" defer></script><?php endif; ?><?php if (!empty($richEditor)): ?><script src="/assets/vendor/quill/quill.js" defer></script>
-        <script src="/assets/rich-editor.js" defer></script><?php endif; ?>
+    <script src="/assets/app.js?v=<?= filemtime(dirname(__DIR__).'/public/assets/app.js') ?>" defer></script><?php if (!empty($certificateDesigner)): ?><script src="/assets/certificate-designer.js?v=<?= filemtime(dirname(__DIR__).'/public/assets/certificate-designer.js') ?>" defer></script><?php endif; ?><?php if (!empty($richEditor)): ?><script src="/assets/vendor/quill/quill.js?v=<?= filemtime(dirname(__DIR__).'/public/assets/vendor/quill/quill.js') ?>" defer></script>
+        <script src="/assets/rich-editor.js?v=<?= filemtime(dirname(__DIR__).'/public/assets/rich-editor.js') ?>" defer></script><?php endif; ?>
 <?php if (!empty($aiDraftAssets)): ?>
     <link rel="stylesheet" href="/assets/ai-draft.css?v=<?= filemtime(dirname(__DIR__).'/public/assets/ai-draft.css') ?>">
     <script src="/assets/ai-draft.js?v=<?= filemtime(dirname(__DIR__).'/public/assets/ai-draft.js') ?>" defer></script>

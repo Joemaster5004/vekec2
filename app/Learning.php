@@ -65,6 +65,24 @@ final class Learning {
         audit('course.saved',(string)$id); return $id;
         });
     }
+    public static function deleteCourse(int $id): void {
+        DB::transaction(function()use($id){
+            // Serialize deletion with enrollment, certificate issuance and AI reservations.
+            DB::one('SELECT id FROM courses WHERE id=? FOR UPDATE',[$id]);
+            self::manage($id);
+            if(input('confirm_delete',1,false)!=='1')abort(422,'กรุณายืนยันการลบรายวิชา');
+            if(DB::one("SELECT id FROM ai_usage_reservations WHERE course_id=? AND status IN ('reserved','started') LIMIT 1",[$id])
+                || DB::one("SELECT actor_id FROM ai_drafts WHERE course_id=? AND status='processing' LIMIT 1",[$id]))
+                abort(409,'รายวิชานี้กำลังประมวลผล AI กรุณารอให้เสร็จก่อนลบ');
+            DB::run('DELETE a FROM attempts a JOIN lessons l ON l.id=a.lesson_id WHERE l.course_id=?',[$id]);
+            DB::run('DELETE s FROM submissions s JOIN lessons l ON l.id=s.lesson_id WHERE l.course_id=?',[$id]);
+            foreach(['certificates','enrollments','ai_drafts','ai_usage_reservations','ai_billing'] as $table)
+                DB::run('DELETE FROM '.$table.' WHERE course_id=?',[$id]);
+            // Lessons, questions, progress and editor image references cascade in the schema.
+            DB::run('DELETE FROM courses WHERE id=?',[$id]);
+            audit('course.deleted',(string)$id);
+        });
+    }
     public static function publish(int $id,string $status): void {
         self::manage($id);
         if(!in_array($status,['draft','published','archived'],true)) abort(422,'สถานะไม่ถูกต้อง');
@@ -77,38 +95,68 @@ final class Learning {
             DB::run('UPDATE courses SET status=? WHERE id=?',[$status,$id]);
         });audit('course.'.$status,(string)$id);
     }
-    public static function addLesson(int $cid): int {
+    public static function addLesson(int $cid): int { return self::saveLesson($cid); }
+    public static function updateLesson(int $id): int {
+        $lesson=self::lesson($id,false);
+        return self::saveLesson((int)$lesson['course_id'],$id);
+    }
+    private static function saveLesson(int $cid, ?int $id=null): int {
         self::manage($cid);
-        return DB::transaction(function()use($cid){
+        $uploaded=[];
+        try { return DB::transaction(function()use($cid,$id,&$uploaded){
             DB::one('SELECT id FROM courses WHERE id=? FOR UPDATE',[$cid]);self::curriculumEditable($cid);
-            $kind=input('kind',20);if(!in_array($kind,['article','video','assignment','quiz'],true))abort(422,'ประเภทบทเรียนไม่ถูกต้อง');
+            $existing=$id===null?null:(DB::one('SELECT * FROM lessons WHERE id=? AND course_id=? FOR UPDATE',[$id,$cid])??abort(404,'ไม่พบบทเรียน'));
+            $kind=input('kind',20);
+            if($existing && $kind!==$existing['kind'])abort(422,'ไม่สามารถเปลี่ยนประเภทกิจกรรมเดิมได้ กรุณาสร้างกิจกรรมใหม่');
+            if(!in_array($kind,['article','video','assignment','quiz'],true))abort(422,'ประเภทบทเรียนไม่ถูกต้อง');
             $title=input('title',720);$bodyFormat=input('body_format',10,false)?:'text';
             $body=RichText::prepare(input('body',200000,false),$bodyFormat,$cid);
             $media=null;$external=null;$duration=0;$required=isset($_POST['require_watch'])?1:0;
             $attachment=Upload::save('attachment','document');
+            if($attachment)$uploaded[]=$attachment;
+            else $attachment=isset($_POST['remove_attachment'])?null:($existing['attachment_path']??null);
             if($kind==='video') {
-                $media=Upload::save('video','video');$external=input('external_url',1000,false)?:null;
+                $source=$existing?(input('video_source',20,false)?:'keep'):'new';
+                if(!in_array($source,['keep','upload','external','new'],true))abort(422,'แหล่งวิดีโอไม่ถูกต้อง');
+                if($source==='keep'){
+                    $media=$existing['media_path'];$external=$existing['external_url'];
+                }else{
+                    if($source!=='external'){$media=Upload::save('video','video');if($media)$uploaded[]=$media;}
+                    if($source!=='upload')$external=input('external_url',1000,false)?:null;
+                }
                 if($media && $external)abort(422,'เลือกอัปโหลดวิดีโอหรือใส่ลิงก์อย่างใดอย่างหนึ่ง');
                 if(!$media&&!$external)abort(422,'กรุณาอัปโหลด MP4 หรือใส่ลิงก์วิดีโอ');
-                if($media) $duration=Upload::duration($media);
+                if($media) $duration=$source==='keep'?(int)$existing['duration_seconds']:Upload::duration($media);
                 else {
                     $host=strtolower((string)parse_url($external,PHP_URL_HOST));
                     if(!filter_var($external,FILTER_VALIDATE_URL)||parse_url($external,PHP_URL_SCHEME)!=='https'||parse_url($external,PHP_URL_USER))abort(422,'ลิงก์วิดีโอต้องเป็น HTTPS');
                     $supported=in_array($host,['youtube.com','www.youtube.com','youtu.be','m.youtube.com'],true)||preg_match('/\.mp4$/i',(string)parse_url($external,PHP_URL_PATH));
                     if($required&&!$supported)abort(422,'การบังคับดูจนจบรองรับ MP4 และ YouTube เท่านั้น');
-                    $duration=integer('duration_seconds',$required?1:0,43200,0);
+                    $duration=integer('duration_seconds',$required?1:0,43200,$source==='keep'?(int)$existing['duration_seconds']:0);
                 }
             }
-            $position=(int)DB::one('SELECT COALESCE(MAX(position),0)+1 AS n FROM lessons WHERE course_id=?',[$cid])['n'];
-            DB::run('INSERT INTO lessons(course_id,title,kind,body,body_format,position,media_path,external_url,duration_seconds,require_watch,attachment_path,pass_score,time_limit,max_attempts) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$cid,$title,$kind,$body,$bodyFormat,$position,$media,$external,$duration,$kind==='video'?$required:0,$attachment,integer('pass_score',1,100,60),integer('time_limit',1,240,30),integer('max_attempts',1,20,3)]);
-            $id=DB::id();if($bodyFormat==='html')EditorImage::attach($id,'body',[$body]);audit('lesson.created',(string)$id);return $id;
-        });
+            $values=[$title,$kind,$body,$bodyFormat,$media,$external,$duration,$kind==='video'?$required:0,$attachment,integer('pass_score',1,100,60),integer('time_limit',1,240,30),integer('max_attempts',1,20,3)];
+            if($id===null){
+                $position=(int)DB::one('SELECT COALESCE(MAX(position),0)+1 AS n FROM lessons WHERE course_id=?',[$cid])['n'];
+                DB::run('INSERT INTO lessons(title,kind,body,body_format,media_path,external_url,duration_seconds,require_watch,attachment_path,pass_score,time_limit,max_attempts,course_id,position) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',array_merge($values,[$cid,$position]));
+                $id=DB::id();
+            }else{
+                DB::run('UPDATE lessons SET title=?,kind=?,body=?,body_format=?,media_path=?,external_url=?,duration_seconds=?,require_watch=?,attachment_path=?,pass_score=?,time_limit=?,max_attempts=? WHERE id=?',array_merge($values,[$id]));
+                DB::run("DELETE FROM editor_image_uses WHERE lesson_id=? AND context='body'",[$id]);
+            }
+            if($bodyFormat==='html')EditorImage::attach($id,'body',[$body]);
+            audit($existing?'lesson.updated':'lesson.created',(string)$id);return $id;
+        }); } catch(\Throwable $error){
+            foreach($uploaded as $file){$path=Upload::path($file);if(is_file($path))unlink($path);}
+            throw $error;
+        }
     }
     public static function deleteLesson(int $id): void {
         $lesson=self::lesson($id,false);self::manage((int)$lesson['course_id']);
         DB::transaction(function()use($lesson,$id){
             DB::one('SELECT id FROM courses WHERE id=? FOR UPDATE',[$lesson['course_id']]);self::curriculumEditable((int)$lesson['course_id']);
-            DB::run('DELETE FROM lessons WHERE id=?',[$id]);DB::run("UPDATE courses SET status='draft' WHERE id=?",[$lesson['course_id']]);
+            DB::one('SELECT id FROM lessons WHERE id=? FOR UPDATE',[$id])??abort(404,'ไม่พบบทเรียน');
+            DB::run('DELETE FROM lessons WHERE id=?',[$id]);audit('lesson.deleted',(string)$id);DB::run("UPDATE courses SET status='draft' WHERE id=?",[$lesson['course_id']]);
         });
     }
     public static function issue(int $uid,int $cid): string {

@@ -10,6 +10,17 @@ $(function(){
   $('form[data-confirm]').on('submit',function(e){if(!window.confirm($(this).attr('data-confirm')))e.preventDefault();});
   $('[data-toggle-password]').on('click',function(){const input=document.getElementById($(this).attr('data-toggle-password'));const show=input.type==='password';input.type=show?'text':'password';$(this).text(show?'ซ่อน':'แสดง').attr('aria-label',show?'ซ่อนรหัสผ่าน':'แสดงรหัสผ่าน');});
   $('#lesson-kind').on('change',function(){const kind=this.value;$('[data-for-kind]').each(function(){const visible=$(this).attr('data-for-kind').split(' ').includes(kind);$(this).prop('hidden',!visible).find('input,select,textarea').prop('disabled',!visible);});}).trigger('change');
+  const syncVideoSource=()=>{
+    const source=$('#lesson-builder select[name="video_source"]').val();
+    if(!source)return;
+    $('[data-video-source]').each(function(){
+      const visible=$('#lesson-kind').val()==='video' && $(this).attr('data-video-source')===source;
+      $(this).prop('hidden',!visible).find('input').prop('disabled',!visible);
+    });
+  };
+  $('#lesson-kind, #lesson-builder select[name="video_source"]').on('change',syncVideoSource);
+  syncVideoSource();
+
   $('#verify-form').on('submit',function(e){e.preventDefault();const code=this.elements.code.value.trim().toLowerCase();if(/^[a-f0-9]{32}$/.test(code))location.assign('/verify/'+code);});
   const timer=document.querySelector('[data-deadline]');
   if(timer){const remainingAtLoad=Number(timer.dataset.deadline)-Number(timer.dataset.serverNow);const began=performance.now();const update=()=>{const seconds=Math.max(0,Math.ceil(remainingAtLoad-(performance.now()-began)/1000));$('#quiz-countdown').text(String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0'));if(seconds===0){clearInterval(ticking);document.getElementById('quiz-form').requestSubmit();}};const ticking=setInterval(update,1000);update();}

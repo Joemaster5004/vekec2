@@ -1,5 +1,5 @@
 .env
-vendor/
+/vendor/
 storage/*
 !storage/.gitkeep
 .DS_Store

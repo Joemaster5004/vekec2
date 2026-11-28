@@ -73,6 +73,25 @@ try {
     DB::run('INSERT INTO enrollments(user_id,course_id) VALUES(?,?)', [$students[4],$a]);
     $updated = Catalog::featured();
     $check($ids($updated['latestCourses']) === $ids($featured['latestCourses']) && (int)$updated['popularCourses'][0]['enrollment_count'] === 5, 'new enrollments update popularity without changing latest-course order');
+    foreach ([$a,$a,$d] as $index=>$courseId) {
+        DB::run('INSERT INTO certificates(user_id,course_id,code,recipient_name,course_title,hours,institution,signatory) VALUES(?,?,?,?,?,1,?,?)',[$students[$index],$courseId,bin2hex(random_bytes(16)),'Test recipient','Test course','Test institution','Test signatory']);
+    }
+    $featured=Catalog::featured();
+    $popular=$featured['popularCourses'][0];
+    $check((int)$popular['enrollment_count']===5 && (int)$popular['certificate_count']===2 && (int)$popular['lesson_count']===2,'card totals are not multiplied by multiple enrollments, certificates or lessons');
+    $check((int)$featured['latestCourses'][0]['enrollment_count']===2 && (int)$featured['latestCourses'][0]['certificate_count']===1,'latest cards contain enrollment and certificate counts');
+    $check((int)$featured['latestCourses'][1]['certificate_count']===0 && (int)$popular['view_count']===0,'missing certificates and visit counters default to zero');
+    $session=$_SESSION??[];
+    $_SESSION['course_visits']=[];
+    Catalog::visit(['id'=>$a,'status'=>'published']);
+    Catalog::visit(['id'=>$a,'status'=>'published']);
+    $check((int)Catalog::featured()['popularCourses'][0]['view_count']===1,'refresh in same session counts only one visit');
+    $_SESSION['course_visits']=[];
+    Catalog::visit(['id'=>$a,'status'=>'published']);
+    $check((int)Catalog::featured()['popularCourses'][0]['view_count']===2,'new session adds one visit');
+    Catalog::visit(['id'=>$draft,'status'=>'draft']);
+    $check(!DB::one('SELECT setting_key FROM settings WHERE setting_key=?',['course_visit_count_'.$draft]),'draft previews do not count visits');
+    $_SESSION=$session;
 } finally {
     $db->rollback();
 }

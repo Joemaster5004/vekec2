@@ -4,7 +4,7 @@ namespace App;
 
 final class Users {
     public const ROLES = ['student'=>'ผู้เรียน', 'teacher'=>'ครูผู้สอน', 'admin'=>'ผู้ดูแลระบบ'];
-    public const LEVELS = ['public'=>'ประชาชนทั่วไป', 'voc1'=>'ปวช.', 'voc2'=>'ปวส.'];
+    public const LEVELS = ['public'=>'ประชาชนทั่วไป', 'voc1'=>'ปวช.', 'voc2'=>'ปวส.', 'teacher'=>'ครูผู้สอน'];
     public const IMPORT_LIMIT = 200;
     public const IMPORT_BYTES = 1048576;
 

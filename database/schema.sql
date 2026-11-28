@@ -3,7 +3,7 @@ CREATE TABLE users (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  name VARCHAR(180) NOT NULL, email VARCHAR(190) UNIQUE NULL, password_hash VARCHAR(255) NULL,
  role ENUM('admin','teacher','student') NOT NULL DEFAULT 'student',
- level ENUM('voc1','voc2','public') NOT NULL DEFAULT 'public',
+ level ENUM('voc1','voc2','public','teacher') NOT NULL DEFAULT 'public',
  thaid_subject CHAR(64) UNIQUE NULL, active BOOLEAN NOT NULL DEFAULT TRUE,
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;

@@ -27,9 +27,10 @@ require __DIR__.'/layout-top.php';
             <div><dt>email *</dt><dd>อีเมลที่ไม่ซ้ำกับสมาชิกอื่น</dd></div>
             <div><dt>password *</dt><dd>รหัสผ่าน 12–72 ไบต์</dd></div>
             <div><dt>role</dt><dd>student = ผู้เรียน, teacher = ครูผู้สอน, admin = ผู้ดูแลระบบ<br>ค่าเริ่มต้น student</dd></div>
-            <div><dt>level</dt><dd>public = ประชาชนทั่วไป, voc1 = ปวช., voc2 = ปวส.<br>ค่าเริ่มต้น public</dd></div>
+            <div><dt>level</dt><dd>public = ประชาชนทั่วไป, voc1 = ปวช., voc2 = ปวส., teacher = ครูผู้สอน<br>ค่าเริ่มต้น public · ระดับครูผู้สอนกำหนดได้โดยผู้ดูแลระบบเท่านั้น</dd></div>
             <div><dt>active</dt><dd>1 = ใช้งาน, 0 = ระงับ<br>ค่าเริ่มต้น 1</dd></div>
         </dl>
+        <p class="form-hint">สำหรับบัญชีครูผู้สอน ให้กำหนด role เป็น teacher และ level เป็น teacher โดย role เป็นตัวกำหนดสิทธิ์การใช้งาน ส่วน level ใช้ระบุระดับสมาชิก</p>
         <p class="form-hint">* จำเป็นต้องกรอก · ตั้งหัวคอลัมน์ตามชื่อตัวพิมพ์เล็กด้านบน การนำเข้าสร้างบัญชีใหม่ และยังไม่ลงทะเบียนรายวิชาให้สมาชิก</p>
     </section>
 </div>

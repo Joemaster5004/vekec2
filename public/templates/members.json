@@ -12,7 +12,7 @@
     "email": "teacher@example.invalid",
     "password": "UseAnotherPassword!2026",
     "role": "teacher",
-    "level": "voc2",
+    "level": "teacher",
     "active": 1
   }
 ]

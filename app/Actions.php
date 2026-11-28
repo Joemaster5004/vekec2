@@ -49,6 +49,7 @@ final class Actions {
         }
         if(preg_match('#^/courses/(\d+)/enroll$#',$path,$m)){Auth::require(['student']);Learning::enroll($uid,(int)$m[1]);audit('course.enrolled',$m[1]);flash('ลงทะเบียนเรียนสำเร็จ เริ่มเรียนรู้ได้เลย');redirect('/courses/'.$m[1]);}
         if($path==='/teach/courses'){$cid=Learning::saveCourse();flash('สร้างรายวิชาแล้ว เพิ่มบทเรียนและกิจกรรมก่อนเปิดรับสมัคร');redirect('/teach/'.$cid);}
+        if(preg_match('#^/teach/(\d+)/delete$#',$path,$m)){Learning::deleteCourse((int)$m[1]);flash('ลบรายวิชาและข้อมูลที่เกี่ยวข้องแล้ว');redirect('/teach');}
         if(preg_match('#^/teach/(\d+)/images$#',$path,$m))$this->json(EditorImage::upload((int)$m[1]));
         if(preg_match('#^/teach/(\d+)/(save|status|lessons|enroll|register)$#',$path,$m)){
             $cid=(int)$m[1];Learning::manage($cid);
@@ -61,6 +62,13 @@ final class Actions {
                 flash('สร้างบัญชีและลงทะเบียนรายวิชาแล้ว กรุณาแจ้งรหัสผ่านให้ผู้เรียนผ่านช่องทางส่วนตัว');redirect('/teach/'.$cid.'/students');
             }
             flash('บันทึกข้อมูลแล้ว');redirect('/teach/'.$cid);
+        }
+        if(preg_match('#^/teach/lessons/(\d+)/save$#',$path,$m)){
+            $l=Learning::lesson((int)$m[1],false);Learning::updateLesson((int)$m[1]);flash('บันทึกกิจกรรมแล้ว');redirect('/teach/'.$l['course_id'].'#curriculum');
+        }
+        if(preg_match('#^/teach/questions/(\d+)/(save|delete)$#',$path,$m)){
+            $data=$m[2]==='delete'?null:['prompt'=>input('prompt',50000),'options'=>[input('option_a',20000),input('option_b',20000),input('option_c',20000),input('option_d',20000)],'answer'=>integer('answer',0,3,0),'explanation'=>input('explanation',50000,false),'content_format'=>input('content_format',10,false)?:'text'];
+            $lid=Quiz::change((int)$m[1],$data);flash($data===null?'ลบข้อสอบแล้ว หากลบข้อสุดท้ายในรายวิชาที่เปิดรับสมัคร รายวิชาจะกลับเป็นฉบับร่าง':'บันทึกข้อสอบแล้ว');redirect('/teach/quizzes/'.$lid.'#questions');
         }
         if(preg_match('#^/teach/lessons/(\d+)/delete$#',$path,$m)){$l=Learning::lesson((int)$m[1],false);Learning::deleteLesson((int)$m[1]);flash('ลบบทเรียนแล้ว รายวิชากลับเป็นฉบับร่างเพื่อตรวจสอบอีกครั้ง');redirect('/teach/'.$l['course_id']);}
         if(preg_match('#^/teach/quizzes/(\d+)/(questions|import)$#',$path,$m)){
@@ -118,7 +126,9 @@ final class Actions {
         if(preg_match('#^/courses/(\d+)/certificate$#',$path,$m)){Auth::require(['student']);$code=Learning::issue($uid,(int)$m[1]);redirect('/certificate/'.$code);}
         if($path==='/profile'){
             $record=DB::one('SELECT * FROM users WHERE id=?',[$uid]);$name=input('name',540);$level=input('level',20);
-            if(!in_array($level,['voc1','voc2','public'],true))abort(422,'ระดับผู้เรียนไม่ถูกต้อง');
+            if($record['level']==='teacher'){
+                if($level!=='teacher')abort(422,'กรุณาติดต่อผู้ดูแลระบบเพื่อเปลี่ยนระดับครูผู้สอน');
+            }elseif(!in_array($level,['voc1','voc2','public'],true))abort(422,'ระดับผู้เรียนไม่ถูกต้อง');
             if($record['thaid_subject'])$name=$record['name'];
             if($level!==$record['level']&&DB::one('SELECT id FROM enrollments WHERE user_id=? LIMIT 1',[$uid]))abort(409,'มีประวัติลงทะเบียนแล้ว หากต้องการเปลี่ยนระดับ กรุณาติดต่อผู้ดูแลระบบ');
             DB::run('UPDATE users SET name=?,level=? WHERE id=?',[$name,$level,$uid]);flash('บันทึกข้อมูลส่วนตัวแล้ว');redirect('/profile');

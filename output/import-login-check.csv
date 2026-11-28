@@ -1,0 +1,2 @@
+﻿name,email,password,role,level,active
+ทดสอบเข้าสู่ระบบ CSV,lms-import-check-20261128@example.invalid,LmsImportTest!2026,student,public,1

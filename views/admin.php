@@ -33,7 +33,7 @@ $logs=DB::all('SELECT a.*,u.name FROM audit_logs a LEFT JOIN users u ON u.id=a.u
         <?php foreach ($users as $u): $self=(int)$u['id']===(int)$user['id']; ?>
         <tr data-member-id="<?= (int)$u['id'] ?>">
             <td><strong><?= e($u['name']) ?></strong><small><?= e($u['email']??'ThaID') ?></small><?php if ($self): ?><small>บัญชีของคุณ</small><?php endif; ?></td>
-            <td><?= e(levelLabel($u['level'])) ?><small><?= dateThai($u['created_at']) ?></small></td>
+            <td><?= e((\App\Users::LEVELS[$u['level']] ?? levelLabel($u['level']))) ?><small><?= dateThai($u['created_at']) ?></small></td>
             <td><span class="pill"><?= Users::ROLES[$u['role']] ?></span><small class="<?= $u['active']?'success-text':'member-inactive' ?>"><?= $u['active']?'เปิดใช้งาน':'ระงับบัญชี' ?></small></td>
             <td><div class="button-row"><a class="button small outline" href="/admin/users/<?= (int)$u['id'] ?>/edit" aria-label="แก้ไขสมาชิก <?= e($u['name']) ?>">แก้ไข</a><?php if (!$self): ?><a class="button small danger" href="/admin/users/<?= (int)$u['id'] ?>/delete" aria-label="ลบสมาชิก <?= e($u['name']) ?>">ลบ</a><?php endif; ?></div></td>
         </tr>

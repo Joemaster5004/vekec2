@@ -37,7 +37,7 @@ $courses = DB::all('SELECT c.*,(SELECT COUNT(*) FROM enrollments e WHERE e.cours
                             <td><?= $c['lesson_count'] ?></td>
                             <td><?= $c['students'] ?></td>
                             <td>
-                                <div class="button-row"><a class="button small outline" href="/teach/<?= $c['id'] ?>">แก้ไข</a><a class="button small outline" href="/teach/<?= $c['id'] ?>/students"><?= icon('users') ?>ผู้เรียน</a></div>
+                                <div class="button-row"><a class="button small outline" href="/teach/<?= $c['id'] ?>">แก้ไข</a><a class="button small outline" href="/teach/<?= $c['id'] ?>/students"><?= icon('users') ?>ผู้เรียน</a><a class="button small outline danger-text" href="/teach/<?= $c['id'] ?>/delete">ลบรายวิชา</a></div>
                             </td>
                         </tr><?php endforeach; ?></tbody>
             </table>

@@ -1,0 +1,14 @@
+<?php
+use function App\{e, csrfField};
+$questionOptions=isset($question)?json_decode($question['options'],true):[];
+?>
+                <form method="post" action="<?= isset($question) ? '/teach/questions/'.$question['id'].'/save' : '/teach/quizzes/'.$lesson['id'].'/questions' ?>" class="form-stack"><?= csrfField() ?><input type="hidden" name="content_format" value="<?= e($question['content_format'] ?? 'text') ?>">
+                    <p class="form-hint">จัดรูปแบบข้อความ แทรกรูปภาพ หรือวางและลากรูปจากเครื่องลงในช่องเขียนได้</p>
+                    <div class="rich-field"><label for="question-prompt" id="question-prompt-label">คำถาม</label><textarea id="question-prompt" class="rich-editor" data-course-id="<?= (int)$lesson['course_id'] ?>" name="prompt" required maxlength="50000" rows="5" placeholder="เขียนคำถาม หรือแทรกภาพโจทย์"><?= e($question['prompt'] ?? '') ?></textarea></div><?php foreach (['a' => 'ก', 'b' => 'ข', 'c' => 'ค', 'd' => 'ง'] as $key => $label): ?><div class="rich-field rich-field-compact"><label for="question-option-<?= $key ?>" id="question-option-<?= $key ?>-label">ตัวเลือก <?= $label ?></label><textarea id="question-option-<?= $key ?>" class="rich-editor" data-course-id="<?= (int)$lesson['course_id'] ?>" name="option_<?= $key ?>" required maxlength="20000" rows="3" placeholder="เขียนตัวเลือก <?= $label ?> หรือแทรกรูปภาพ"><?= e($questionOptions[array_search($key,['a','b','c','d'],true)] ?? '') ?></textarea></div><?php endforeach; ?><div class="rich-field"><label for="question-explanation" id="question-explanation-label">คำอธิบายเฉลย (ถ้ามี)</label><textarea id="question-explanation" class="rich-editor" data-course-id="<?= (int)$lesson['course_id'] ?>" name="explanation" maxlength="50000" rows="4" placeholder="อธิบายเหตุผลของคำตอบหรือวิธีทำ"><?= e($question['explanation'] ?? '') ?></textarea><small class="form-hint">ผู้เรียนจะเห็นเฉลยเมื่อสอบผ่านหรือใช้สิทธิ์สอบครบแล้ว</small></div><label>คำตอบที่ถูกต้อง<select name="answer">
+                            <option value="0" <?= (int)($question['answer'] ?? 0)===0 ? 'selected' : '' ?>>ก</option>
+                            <option value="1" <?= (int)($question['answer'] ?? 0)===1 ? 'selected' : '' ?>>ข</option>
+                            <option value="2" <?= (int)($question['answer'] ?? 0)===2 ? 'selected' : '' ?>>ค</option>
+                            <option value="3" <?= (int)($question['answer'] ?? 0)===3 ? 'selected' : '' ?>>ง</option>
+                        </select></label><button class="button"><?= icon(isset($question)?'check':'plus') ?><?= isset($question)?'บันทึกข้อสอบ':'เพิ่มข้อสอบ' ?></button>
+                    <?php if (isset($question)): ?><a class="text-link" href="/teach/quizzes/<?= $lesson['id'] ?>#question-<?= $question['id'] ?>">ยกเลิก</a><?php endif; ?>
+                </form>

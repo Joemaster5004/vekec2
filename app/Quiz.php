@@ -6,21 +6,7 @@ final class Quiz {
         $lesson=Learning::lesson($lid,false);Learning::manage((int)$lesson['course_id']);
         if($lesson['kind']!=='quiz')abort(422,'กิจกรรมนี้ไม่ใช่แบบทดสอบ');
         if(!$rows||count($rows)>500)abort(422,'นำเข้าได้ 1–500 ข้อต่อครั้ง');
-        $validated=[];
-        foreach($rows as $i=>$q) {
-            if(!is_array($q)||!isset($q['prompt'],$q['options'],$q['answer'])||!is_string($q['prompt'])||!is_array($q['options'])||count($q['options'])!==4||!array_is_list($q['options']))abort(422,'รูปแบบข้อสอบไม่ถูกต้องที่ข้อ '.($i+1));
-            $format=$q['content_format']??'text';$explanation=$q['explanation']??'';
-            if(!is_string($format)||!is_string($explanation))abort(422,'รูปแบบเนื้อหาหรือคำอธิบายไม่ถูกต้อง');
-            $q['prompt']=RichText::prepare($q['prompt'],$format,(int)$lesson['course_id'],true,50000);
-            foreach($q['options'] as $key=>$opt){
-                if(!is_string($opt))abort(422,'ต้องกรอกตัวเลือกให้ครบทั้ง 4 ตัวเลือก');
-                $q['options'][$key]=RichText::prepare($opt,$format,(int)$lesson['course_id'],true,20000);
-            }
-            $q['explanation']=RichText::prepare($explanation,$format,(int)$lesson['course_id'],false,50000);
-            $q['content_format']=$format;
-            if(filter_var($q['answer'],FILTER_VALIDATE_INT)===false||(int)$q['answer']<0||(int)$q['answer']>3)abort(422,'เฉลยต้องเป็น 0, 1, 2 หรือ 3');
-            $validated[]=$q;
-        }
+        $validated=array_map(fn($q)=>self::validate($lesson,$q),$rows);
         return DB::transaction(function()use($lesson,$lid,$validated){
             DB::one('SELECT id FROM courses WHERE id=? FOR UPDATE',[$lesson['course_id']]);Learning::curriculumEditable((int)$lesson['course_id']);
             foreach($validated as $q){
@@ -31,6 +17,51 @@ final class Quiz {
                 }
             }
             audit('questions.imported',(string)$lid);return count($validated);
+        });
+    }
+    private static function validate(array $lesson, mixed $q): array {
+        if(!is_array($q)||!isset($q['prompt'],$q['options'],$q['answer'])||!is_string($q['prompt'])||!is_array($q['options'])||count($q['options'])!==4||!array_is_list($q['options']))abort(422,'รูปแบบข้อสอบไม่ถูกต้อง');
+        $format=$q['content_format']??'text';$explanation=$q['explanation']??'';
+        if(!is_string($format)||!is_string($explanation))abort(422,'รูปแบบเนื้อหาหรือคำอธิบายไม่ถูกต้อง');
+        $q['prompt']=RichText::prepare($q['prompt'],$format,(int)$lesson['course_id'],true,50000);
+        foreach($q['options'] as $key=>$opt){
+            if(!is_string($opt))abort(422,'ต้องกรอกตัวเลือกให้ครบทั้ง 4 ตัวเลือก');
+            $q['options'][$key]=RichText::prepare($opt,$format,(int)$lesson['course_id'],true,20000);
+        }
+        $q['explanation']=RichText::prepare($explanation,$format,(int)$lesson['course_id'],false,50000);
+        $q['content_format']=$format;
+        if(filter_var($q['answer'],FILTER_VALIDATE_INT)===false||(int)$q['answer']<0||(int)$q['answer']>3)abort(422,'เฉลยต้องเป็น 0, 1, 2 หรือ 3');
+        return $q;
+    }
+    public static function question(int $id): array {
+        $question=DB::one('SELECT * FROM questions WHERE id=?',[$id])??abort(404,'ไม่พบข้อสอบ');
+        $lesson=Learning::lesson((int)$question['lesson_id'],false);
+        Learning::manage((int)$lesson['course_id']);
+        return $question;
+    }
+    public static function change(int $id, ?array $data): int {
+        $question=self::question($id);
+        $lesson=Learning::lesson((int)$question['lesson_id'],false);
+        return DB::transaction(function()use($id,$data,$lesson){
+            $course=DB::one('SELECT id,status FROM courses WHERE id=? FOR UPDATE',[$lesson['course_id']])??abort(404,'ไม่พบรายวิชา');
+            Learning::curriculumEditable((int)$lesson['course_id']);
+            DB::one('SELECT id FROM questions WHERE id=? FOR UPDATE',[$id])??abort(404,'ไม่พบข้อสอบ');
+            if($data===null){
+                if($course['status']==='published' && (int)DB::one('SELECT COUNT(*) AS n FROM questions WHERE lesson_id=?',[$lesson['id']])['n']===1)
+                    DB::run("UPDATE courses SET status='draft' WHERE id=?",[$lesson['course_id']]);
+                DB::run('DELETE FROM questions WHERE id=?',[$id]);
+            }else{
+                $q=self::validate($lesson,$data);
+                DB::run('UPDATE questions SET prompt=?,options=?,answer=?,explanation=?,content_format=? WHERE id=?',[$q['prompt'],json_encode($q['options'],JSON_UNESCAPED_UNICODE),(int)$q['answer'],$q['explanation'],$q['content_format'],$id]);
+            }
+            // References are per lesson/context, so rebuild from every remaining question.
+            DB::run("DELETE FROM editor_image_uses WHERE lesson_id=? AND context IN ('question','explanation')",[$lesson['id']]);
+            foreach(DB::all("SELECT * FROM questions WHERE lesson_id=? AND content_format='html'",[$lesson['id']]) as $q){
+                EditorImage::attach((int)$lesson['id'],'question',array_merge([$q['prompt']],json_decode($q['options'],true)));
+                EditorImage::attach((int)$lesson['id'],'explanation',[$q['explanation']??'']);
+            }
+            audit($data===null?'question.deleted':'question.updated',(string)$id);
+            return (int)$lesson['id'];
         });
     }
     public static function import(int $lid): int {
