@@ -65,9 +65,9 @@ def run(admin, teacher, other, student, guest, course, suffix, expect, assert_tr
         lid = int(re.search(r'href="/learn/(\d+)"', teacher.request(f'/teach/{cid}')[1]).group(1))
         expect(teacher.request(f'/teach/{cid}/status', {'status': 'published'}), 303, 'publish snapshot course')
         expect(student.request(f'/courses/{cid}/enroll', {}), 303, 'enroll in snapshot course')
-        expect(student.request(f'/courses/{cid}/certificate', {}), 422, 'template does not bypass certificate eligibility')
+        expect(student.request(f'/courses/{cid}/certificate', {'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'}), 422, 'template does not bypass certificate eligibility')
         expect(student.request(f'/learn/{lid}/complete', {}), 303, 'complete snapshot lesson')
-        result = student.request(f'/courses/{cid}/certificate', {})
+        result = student.request(f'/courses/{cid}/certificate', {'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'})
         expect(result, 303, 'issue certificate using saved template')
         code = result[2]['Location'].split('/')[-1]
         return cid, code
@@ -96,7 +96,7 @@ def run(admin, teacher, other, student, guest, course, suffix, expect, assert_tr
     assert_true(paper(student.request('/certificate/' + code)[1]) == first_paper, 'template edits leave issued certificate unchanged')
     assert_true(student.request('/certificate/' + code + '/signature')[2]['Content-Disposition'] == first_filename, 'old signature still loads after replacement')
     assert_true(paper(student.request('/certificate/' + legacy_code)[1]) == legacy, 'legacy certificate stays unchanged after template save')
-    result = student.request(f'/courses/{cid}/certificate', {})
+    result = student.request(f'/courses/{cid}/certificate', {'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'})
     assert_true(result[2]['Location'] == '/certificate/' + code, 'repeat issuance preserves existing certificate and snapshot')
     _, second_code = issue(2)
     second_paper = paper(student.request('/certificate/' + second_code)[1])

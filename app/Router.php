@@ -22,6 +22,13 @@ final class Router {
         if(in_array($path,['/login','/register'],true)){if(Auth::user())redirect('/dashboard');view('auth',['register'=>$path==='/register']);return;}
         if($path==='/auth/thaid'){(new ThaID())->start();return;}
         if($path==='/auth/thaid/callback'){(new ThaID())->callback();return;}
+        if(preg_match('#^/courses/(\d+)/certificate$#',$path,$m)){
+            $u=Auth::require(['student']);$cid=(int)$m[1];
+            Learning::certificateEligibility((int)$u['id'],$cid);
+            $certificate=DB::one('SELECT * FROM certificates WHERE user_id=? AND course_id=?',[$u['id'],$cid]);
+            if($certificate && $certificate['recipient_details_at'])redirect('/certificate/'.$certificate['code']);
+            view('certificate-recipient',['course'=>Learning::course($cid),'certificate'=>$certificate]);return;
+        }
         if(preg_match('#^/courses/(\d+)$#',$path,$m)){
             $course=Learning::course((int)$m[1]);$user=Auth::user();
             if($course['status']!=='published' && !($user && ($user['role']==='admin'||(int)$course['teacher_id']===(int)$user['id']||Learning::enrolled((int)$user['id'],(int)$course['id']))))abort(404,'ไม่พบรายวิชา');
@@ -50,7 +57,7 @@ final class Router {
         if(preg_match('#^/(certificate|verify)/([a-f0-9]{32})/(signature|emblem)$#',$path,$m))CertificateDesign::streamImage($m[3],$m[2],$m[1]==='verify');
         if(preg_match('#^/(certificate|verify)/([a-f0-9]{32})$#',$path,$m)){
             $certificate=DB::one('SELECT * FROM certificates WHERE code=?',[$m[2]])??abort(404,'ไม่พบใบประกาศนียบัตร');
-            if($m[1]==='certificate'){$u=Auth::require();if((int)$u['id']!==(int)$certificate['user_id']&&$u['role']!=='admin')abort(403,'ไม่มีสิทธิ์ดาวน์โหลดใบประกาศนี้');}
+            if($m[1]==='certificate'){$u=Auth::require();if((int)$u['id']!==(int)$certificate['user_id']&&$u['role']!=='admin')abort(403,'ไม่มีสิทธิ์ดาวน์โหลดใบประกาศนี้');if((int)$u['id']===(int)$certificate['user_id'] && empty($certificate['recipient_details_at']))redirect('/courses/'.$certificate['course_id'].'/certificate');}
             view('certificate',['certificate'=>$certificate,'verify'=>$m[1]==='verify']);return;
         }
         if(preg_match('#^/learn/(\d+)$#',$path,$m)){$lesson=Learning::lesson((int)$m[1]);view('learn',compact('lesson'));return;}

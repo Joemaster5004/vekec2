@@ -123,7 +123,19 @@ final class Actions {
         }
         if(preg_match('#^/learn/(\d+)/quiz/start$#',$path,$m)){Quiz::start((int)$m[1]);redirect('/learn/'.$m[1]);}
         if(preg_match('#^/quiz/(\d+)/submit$#',$path,$m)){$result=Quiz::submit((int)$m[1]);flash($result['expired']?'หมดเวลาสอบ ผลการสอบครั้งนี้เป็น 0 คะแนน':'ได้ '.$result['score'].' คะแนน · '.($result['passed']?'ผ่านเกณฑ์':'ยังไม่ผ่านเกณฑ์'));redirect('/learn/'.$result['lesson_id']);}
-        if(preg_match('#^/courses/(\d+)/certificate$#',$path,$m)){Auth::require(['student']);$code=Learning::issue($uid,(int)$m[1]);redirect('/certificate/'.$code);}
+        if(preg_match('#^/courses/(\d+)/certificate$#',$path,$m)){
+            Auth::require(['student']);$cid=(int)$m[1];
+            try{$code=Learning::issue($uid,$cid);}
+            catch(HttpError $error){
+                if($error->getCode()!==422)throw $error;
+                Learning::certificateEligibility($uid,$cid);
+                // Only scalar strings may be reflected into form fields.
+                $values=array_filter($_POST,'is_string');
+                http_response_code(422);
+                view('certificate-recipient',['course'=>Learning::course($cid),'certificate'=>DB::one('SELECT * FROM certificates WHERE user_id=? AND course_id=?',[$uid,$cid]),'values'=>$values,'error'=>$error->getMessage()]);exit;
+            }
+            redirect('/certificate/'.$code);
+        }
         if($path==='/profile'){
             $record=DB::one('SELECT * FROM users WHERE id=?',[$uid]);$name=input('name',540);$level=input('level',20);
             if($record['level']==='teacher'){

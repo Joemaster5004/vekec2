@@ -9,9 +9,23 @@
   };
   const Delta = Quill.import('delta');
   const Image = Quill.import('formats/image');
+  const validWidth = value => /^(?:[1-9]|[1-9][0-9]|100)%$/.test(String(value));
+  const validAlign = value => ['left', 'center', 'right'].includes(value);
   class CourseImage extends Image {
     static sanitize(value) { return imagePath(value) || '//:0'; }
-    static formats(node) { return node.hasAttribute('alt') ? { alt: node.getAttribute('alt') } : {}; }
+    static formats(node) {
+      const formats = node.hasAttribute('alt') ? { alt: node.getAttribute('alt') } : {};
+      if (validWidth(node.getAttribute('width'))) formats.width = node.getAttribute('width');
+      if (validAlign(node.getAttribute('data-image-align'))) formats.imageAlign = node.getAttribute('data-image-align');
+      return formats;
+    }
+    format(name, value) {
+      if (name === 'width' || name === 'imageAlign') {
+        const attribute = name === 'width' ? 'width' : 'data-image-align';
+        if ((name === 'width' ? validWidth : validAlign)(value)) this.domNode.setAttribute(attribute, value);
+        else this.domNode.removeAttribute(attribute);
+      } else if (name !== 'height') super.format(name, value);
+    }
   }
   Quill.register(CourseImage, true);
   const editors = new Map();
@@ -33,12 +47,38 @@
     const container = document.createElement('div');
     const status = document.createElement('p'); status.className = 'rich-editor-status'; status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); status.id = textarea.id + '-status';
     const picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/jpeg,image/png,image/webp'; picker.hidden = true; picker.tabIndex = -1;
-    wrapper.append(toolbar, container, status, picker); textarea.after(wrapper);
+    const imageTools = document.createElement('fieldset'); imageTools.className = 'rich-image-tools'; imageTools.hidden = true;
+    imageTools.innerHTML = `<legend>ตั้งค่ารูปภาพที่เลือก</legend><label>ความกว้าง <input class="rich-image-width" type="number" min="1" max="100" step="1" value="100" inputmode="numeric"> %</label><button type="button" data-image-size="25">25%</button><button type="button" data-image-size="50">50%</button><button type="button" data-image-size="75">75%</button><button type="button" data-image-size="100">100%</button><span>ตำแหน่ง</span><button type="button" data-image-position="left">ชิดซ้าย</button><button type="button" data-image-position="center">กึ่งกลาง</button><button type="button" data-image-position="right">ชิดขวา</button><button type="button" class="rich-image-reset">คืนค่าเดิม</button><small>ปรับความกว้างตามพื้นที่เนื้อหา โดยคงสัดส่วนภาพ</small>`;
+    wrapper.append(toolbar, imageTools, container, status, picker); textarea.after(wrapper);
     const state = { textarea, form, pending: 0, required: textarea.required, selectedImage: null, range: null };
     let quill;
     const message = (text, error = false) => { status.textContent = text; status.classList.toggle('is-error', error); };
     const sync = () => { textarea.value = quill.getSemanticHTML(); };
-    const selectImage = event => { if (event.target.tagName === 'IMG') state.selectedImage = event.target; else state.selectedImage = null; };
+    const widthInput = imageTools.querySelector('.rich-image-width');
+    const refreshImageTools = () => {
+      const node = state.selectedImage;
+      imageTools.hidden = !node || !quill.root.contains(node);
+      if (imageTools.hidden) { state.selectedImage = null; return; }
+      widthInput.value = parseInt(node.getAttribute('width') || '100', 10);
+      imageTools.querySelectorAll('[data-image-position]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.imagePosition === (node.getAttribute('data-image-align') || 'left'))));
+    };
+    const selectImage = event => { state.selectedImage = event.target.tagName === 'IMG' ? event.target : null; refreshImageTools(); };
+    const formatImage = formats => {
+      const node = state.selectedImage;
+      if (!node || !quill.root.contains(node)) { refreshImageTools(); return; }
+      // Format through Quill so undo/redo and the saved Delta retain image settings.
+      quill.history.cutoff();
+      quill.formatText(quill.getIndex(Quill.find(node)), 1, formats, 'user');
+      quill.history.cutoff(); sync(); refreshImageTools(); message('ปรับรูปภาพแล้ว');
+    };
+    widthInput.addEventListener('change', () => {
+      if (!validWidth(widthInput.value + '%')) { message('กรอกความกว้างเป็นจำนวนเต็มตั้งแต่ 1 ถึง 100 เปอร์เซ็นต์', true); refreshImageTools(); return; }
+      formatImage({ width: widthInput.value + '%' });
+    });
+    widthInput.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); widthInput.dispatchEvent(new Event('change')); } });
+    imageTools.querySelectorAll('[data-image-size]').forEach(button => button.addEventListener('click', () => formatImage({ width: button.dataset.imageSize + '%' })));
+    imageTools.querySelectorAll('[data-image-position]').forEach(button => button.addEventListener('click', () => formatImage({ imageAlign: button.dataset.imagePosition })));
+    imageTools.querySelector('.rich-image-reset').addEventListener('click', () => formatImage({ width: false, imageAlign: false }));
     const describeImage = () => {
       const node = state.selectedImage;
       if (!node || !quill.root.contains(node)) { message('คลิกรูปในเนื้อหาก่อน แล้วกด Alt เพื่อใส่คำอธิบายภาพ', true); return; }
@@ -58,7 +98,8 @@
           const url = imagePath(result.url); if (!url) throw new Error('ที่อยู่รูปภาพไม่ถูกต้อง');
           const index = Math.min((state.range || quill.getSelection() || { index: quill.getLength() - 1 }).index, quill.getLength() - 1);
           quill.insertEmbed(index, 'image', url, 'user'); quill.setSelection(index + 1, 0, 'silent'); state.range = { index: index + 1, length: 0 };
-          sync(); message('เพิ่มรูปภาพแล้ว · คลิกภาพแล้วกด Alt เพื่อเพิ่มคำอธิบายภาพ');
+          const [inserted] = quill.getLeaf(index); state.selectedImage = inserted?.domNode?.tagName === 'IMG' ? inserted.domNode : null; refreshImageTools();
+          sync(); message('เพิ่มรูปภาพแล้ว · คลิกภาพเพื่อปรับขนาดและตำแหน่ง หรือกด Alt เพื่อเพิ่มคำอธิบายภาพ');
         } catch (error) { message(error.message || 'อัปโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่', true); }
         finally { state.pending--; if (!state.pending) wrapper.removeAttribute('aria-busy'); }
       }
@@ -80,7 +121,7 @@
       quill.clipboard.addMatcher('IMG', (node) => {
         const path = imagePath(node.getAttribute('src'));
         if (!path) { message('รูปจากเว็บไซต์ภายนอกไม่ถูกนำเข้า กรุณาอัปโหลดรูปจากเครื่อง', true); return new Delta(); }
-        return new Delta().insert({ image: path }, { alt: (node.getAttribute('alt') || '').slice(0, 200) });
+        return new Delta().insert({ image: path }, { ...CourseImage.formats(node), alt: (node.getAttribute('alt') || '').slice(0, 200) });
       });
       const format = form.querySelector('[name="body_format"], [name="content_format"]');
       if (format?.value === 'html') quill.setContents(quill.clipboard.convert({ html: textarea.value }), 'silent');
@@ -92,7 +133,7 @@
       toolbar.querySelectorAll('.ql-picker').forEach(p => { const label = p.querySelector('.ql-picker-label'); const original = p.nextElementSibling; const name = original?.getAttribute('aria-label') || (p.classList.contains('ql-color') ? 'สีข้อความ' : p.classList.contains('ql-background') ? 'สีพื้นหลังข้อความ' : 'จัดรูปแบบข้อความ'); label?.setAttribute('aria-label', name); p.title = name; });
       textarea.hidden = true; textarea.required = false;
       state.quill = quill; state.message = message; state.sync = sync; editors.set(textarea, state);
-      quill.on('text-change', sync); quill.on('selection-change', range => { if (range) state.range = range; });
+      quill.on('text-change', () => { sync(); refreshImageTools(); }); quill.on('selection-change', range => { if (range) state.range = range; });
       quill.root.addEventListener('click', selectImage);
       picker.addEventListener('change', () => { const files = [...picker.files]; picker.value = ''; void upload(files); });
       quill.root.addEventListener('paste', event => { const files = [...(event.clipboardData?.files || [])]; if (files.length) { event.preventDefault(); event.stopImmediatePropagation(); state.range = quill.getSelection(); void upload(files); } }, true);

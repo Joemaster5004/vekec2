@@ -168,6 +168,14 @@ try {
         DB::run('INSERT INTO schema_migrations(version) VALUES(?)',[$version]);
         echo "Applied administrator-assigned teacher member level. Existing member levels preserved.\n";
     }
+    $version='013_course_certificate_recipients';
+    if(!DB::one('SELECT version FROM schema_migrations WHERE version=?',[$version])) {
+        foreach(['school'=>'VARCHAR(240) NULL','grade'=>'VARCHAR(100) NULL','phone'=>'VARCHAR(40) NULL','email'=>'VARCHAR(190) NULL','recipient_details_at'=>'DATETIME NULL'] as $column=>$definition) {
+            if(!DB::one("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='certificates' AND COLUMN_NAME=?",[$column]))DB::run('ALTER TABLE certificates ADD COLUMN '.$column.' '.$definition);
+        }
+        DB::run('INSERT INTO schema_migrations(version) VALUES(?)',[$version]);
+        echo "Applied course certificate recipient details. Existing certificates preserved.\n";
+    }
     echo "Schema is up to date.\n";
 } finally {
     DB::one("SELECT RELEASE_LOCK('vekec_schema_migrations')");

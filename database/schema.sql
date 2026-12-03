@@ -250,3 +250,12 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
  version VARCHAR(100) PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO schema_migrations(version) VALUES('010_guidance_certificates');
+
+-- Personal details are required before downloading course certificates.
+ALTER TABLE certificates
+ ADD COLUMN school VARCHAR(240) NULL,
+ ADD COLUMN grade VARCHAR(100) NULL,
+ ADD COLUMN phone VARCHAR(40) NULL,
+ ADD COLUMN email VARCHAR(190) NULL,
+ ADD COLUMN recipient_details_at DATETIME NULL;
+INSERT IGNORE INTO schema_migrations(version) VALUES('013_course_certificate_recipients');

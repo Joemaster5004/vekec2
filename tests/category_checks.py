@@ -66,7 +66,7 @@ def run(admin, teacher, student, guest, course, suffix, expect, assert_true, id_
         assert_true(f'<option value="{renamed}" selected>' in html, 'rename updates draft published and archived courses')
     filtered = guest.request('/?' + urlencode({'category':renamed}))[1]
     assert_true(f'href="/courses/{cid}"' in filtered, 'public filter finds course after rename')
-    expect(student.request(f'/courses/{cid}/certificate', {}), 303, 'rename preserves enrollment and completed progress')
+    expect(student.request(f'/courses/{cid}/certificate', {'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'}), 303, 'rename preserves enrollment and completed progress')
 
     expect(admin.request(f'{base}/{source_id}/delete', {}), 409, 'used category requires destination')
     expect(admin.request(f'{base}/{source_id}/delete', {'replacement_id':source_id}), 422, 'cannot move category into itself')
@@ -78,7 +78,7 @@ def run(admin, teacher, student, guest, course, suffix, expect, assert_true, id_
         html = teacher.request(f'/teach/{course_id}')[1]
         assert_true(f'<option value="{target_name}" selected>' in html, 'course survives category deletion in destination')
     expect(student.request(f'/learn/{lid}'), 200, 'learning remains accessible after category move')
-    expect(student.request(f'/courses/{cid}/certificate', {}), 303, 'existing certificate remains available after category move')
+    expect(student.request(f'/courses/{cid}/certificate', {'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'}), 303, 'existing certificate remains available after category move')
     expect(teacher.request('/teach/courses', dict(course, category=renamed)), 422, 'stale category selection rejected')
     empty = 'หมวดว่าง '+suffix
     expect(admin.request(base, {'name':empty}), 303, 'empty category created')

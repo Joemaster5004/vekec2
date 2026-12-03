@@ -64,6 +64,10 @@ final class RichText {
             if (!preg_match(self::IMAGE, $source)) return '';
             $attributes .= ' src="' . e($source) . '"';
             if ($node->hasAttribute('alt')) $attributes .= ' alt="' . e(self::shortText($node->getAttribute('alt'))) . '"';
+            $width = $node->getAttribute('width');
+            if (preg_match('/^(?:[1-9]|[1-9][0-9]|100)%$/D', $width)) $attributes .= ' width="' . e($width) . '"';
+            $align = $node->getAttribute('data-image-align');
+            if (in_array($align, ['left', 'center', 'right'], true)) $attributes .= ' data-image-align="' . e($align) . '"';
         }
         if ($tag === 'a') {
             $href = trim($node->getAttribute('href'));

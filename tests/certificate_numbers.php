@@ -19,10 +19,20 @@ try{
  DB::run("INSERT INTO courses(teacher_id,title,code,description,category,status) VALUES(?,'Number test','NUM','test',?,'published')",[$admin,$category]);$cid=DB::id();
  DB::run("INSERT INTO lessons(course_id,title,kind,position) VALUES(?,'test','article',1)",[$cid]);$lid=DB::id();
  for($i=0;$i<3;$i++){DB::run("INSERT INTO users(name,role) VALUES('Number learner','student')");$uid=DB::id();$users[]=$uid;Learning::enroll($uid,$cid);Learning::complete($uid,$lid);}
+ $_POST+=['school'=>'Test school','grade'=>'M6','phone'=>'0812345678','email'=>'test@example.invalid','consent'=>'1'];
  $code=Learning::issue($users[0],$cid);
  check(Learning::issue($users[0],$cid)===$code,'repeated issuance reuses certificate');
  $cert=DB::one('SELECT * FROM certificates WHERE code=?',[$code]);
  check($cert['registration_number']===$prefix.' 0101/2569','number format and first boundary');
+ check($cert['school']==='Test school'&&$cert['email']==='test@example.invalid'&&$cert['recipient_details_at']!==null,'recipient details and consent timestamp stored');
+ check($cert['recipient_name']==='Number learner','recipient name comes from account');
+ DB::run('UPDATE certificates SET school=NULL,grade=NULL,phone=NULL,email=NULL,recipient_details_at=NULL WHERE code=?',[$code]);
+ $validPost=$_POST;$_POST=[];rejected(fn()=>Learning::issue($users[0],$cid),422);$_POST=$validPost;
+ check(Learning::issue($users[0],$cid)===$code,'legacy certificate collects details without reissue');
+ $updated=DB::one('SELECT * FROM certificates WHERE code=?',[$code]);
+ foreach(['recipient_name','registration_number','issued_at','design_snapshot'] as $field)check($updated[$field]===$cert[$field],'legacy preserves '.$field);
+ check($updated['school']==='Test school'&&$updated['recipient_details_at']!==null,'legacy details saved');
+
  Learning::issue($users[1],$cid);
  rejected(fn()=>Learning::issue($users[2],$cid),409);
  check((int)DB::one('SELECT COUNT(*) AS n FROM certificates WHERE course_id=?',[$cid])['n']===2,'exhaustion creates no certificate');

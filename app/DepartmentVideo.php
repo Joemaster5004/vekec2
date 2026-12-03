@@ -126,10 +126,8 @@ final class DepartmentVideo {
     }
     public static function issue(int $id): string {
         Auth::limit('department_certificate',30,3600);
-        $name=input('name',540);$school=input('school',960);$grade=input('grade',400);$phone=input('phone',40);$email=strtolower(input('email',190));
-        foreach([[$school,240],[$grade,100]] as [$text,$max])if(preg_match_all('/./us',$text)>$max)abort(422,'ข้อความยาวเกินกำหนด');
-        if(!filter_var($email,FILTER_VALIDATE_EMAIL)||!preg_match('/^\+?[0-9 ()-]{8,40}$/',$phone)||strlen(preg_replace('/\D/','',$phone))<8)abort(422,'กรุณาตรวจสอบอีเมลและเบอร์โทรศัพท์');
-        if(input('consent',1)!=='1')abort(422,'กรุณายินยอมให้จัดเก็บข้อมูลเพื่อออกเกียรติบัตร');
+        $name=input('name',540);
+        [$school,$grade,$phone,$email]=CertificateRecipient::input();
         return DB::transaction(function()use($id,$name,$school,$grade,$phone,$email){
             $v=DB::one('SELECT v.*,c.name AS department FROM department_videos v JOIN categories c ON c.id=v.category_id WHERE v.id=? LOCK IN SHARE MODE',[$id])??abort(404,'ไม่พบวิดีโอ');
             $s=$_SESSION['department_watches'][(string)$id]??null;

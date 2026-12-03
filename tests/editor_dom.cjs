@@ -41,6 +41,37 @@ async function run(){
   check(form.elements.prompt.value.includes(path)&&!form.querySelector('[aria-busy=true]'),'uploaded image inserted and busy state cleared');
   const image=editors[0].root.querySelector('img');image.dispatchEvent(new window.MouseEvent('click',{bubbles:true}));window.prompt=()=> 'ภาพประกอบโจทย์';form.querySelector('.ql-imageAlt').click();
   check(form.elements.prompt.value.includes('alt="ภาพประกอบโจทย์"'),'image alt command persists Thai description');
+  const imageTools=form.querySelector('.rich-image-tools');
+  check(!imageTools.hidden,'clicking an image opens image settings');
+  imageTools.querySelector('[data-image-size="50"]').click();
+  imageTools.querySelector('[data-image-position="center"]').click();
+  check(image.getAttribute('width')==='50%' && image.getAttribute('data-image-align')==='center','size and position commands update the selected image');
+  check(form.elements.prompt.value.includes('width="50%"') && form.elements.prompt.value.includes('data-image-align="center"'),'image size and position serialize to the form');
+  editors[0].history.undo();
+  check(!image.hasAttribute('data-image-align') && image.getAttribute('width')==='50%','undo changes only the last image command');
+  editors[0].history.redo();
+  check(image.getAttribute('data-image-align')==='center','redo restores image position');
+  const saved=form.elements.prompt.value;
+  editors[1].setContents(editors[1].clipboard.convert({html:saved}));
+  const restored=editors[1].root.querySelector('img');
+  check(restored.getAttribute('width')==='50%' && restored.getAttribute('data-image-align')==='center' && restored.getAttribute('alt')==='ภาพประกอบโจทย์','saved HTML reload and clipboard retain size, position and alt');
+  const widthInput=imageTools.querySelector('.rich-image-width');
+  widthInput.value='101';widthInput.dispatchEvent(new window.Event('change'));
+  check(image.getAttribute('width')==='50%' && widthInput.value==='50','invalid width leaves image unchanged');
+  widthInput.value='37';widthInput.dispatchEvent(new window.Event('change'));
+  check(image.getAttribute('width')==='37%','custom integer percentage is supported');
+  for (const align of ['left','right','center']) {
+    imageTools.querySelector('[data-image-position="'+align+'"]').click();
+    check(image.getAttribute('data-image-align')===align && imageTools.querySelector('[data-image-position="'+align+'"]').getAttribute('aria-pressed')==='true','image supports '+align+' alignment');
+  }
+  check(restored.getAttribute('width')==='50%','image controls affect only their own editor');
+  imageTools.querySelector('.rich-image-reset').click();
+  check(!image.hasAttribute('width') && !image.hasAttribute('data-image-align'),'reset restores original image settings');
+  editors[2].setContents(editors[2].clipboard.convert({html:'<img src="'+path+'" width="101%" height="5" data-image-align="evil" style="position:fixed">'}));
+  const invalid=editors[2].root.querySelector('img');
+  check(!invalid.hasAttribute('width') && !invalid.hasAttribute('height') && !invalid.hasAttribute('data-image-align') && !invalid.hasAttribute('style'),'pasted image settings use strict allowlist');
+  editors[0].root.dispatchEvent(new window.MouseEvent('click',{bubbles:true}));
+  check(imageTools.hidden,'clicking outside an image closes its controls');
   const before=form.elements.prompt.value;
   window.fetch=async()=>({ok:false,json:async()=>({error:'ทดสอบข้อผิดพลาด'})});picker.dispatchEvent(new window.Event('change'));await new Promise(resolve=>setTimeout(resolve,25));
   check(form.elements.prompt.value===before&&form.querySelector('.rich-editor-status').textContent==='ทดสอบข้อผิดพลาด','upload failure retains written content and reports error');

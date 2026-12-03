@@ -159,16 +159,28 @@ final class Learning {
             DB::run('DELETE FROM lessons WHERE id=?',[$id]);audit('lesson.deleted',(string)$id);DB::run("UPDATE courses SET status='draft' WHERE id=?",[$lesson['course_id']]);
         });
     }
+    public static function certificateEligibility(int $uid,int $cid): void {
+        if(!self::enrolled($uid,$cid))abort(403,'คุณยังไม่ได้ลงทะเบียนรายวิชานี้');
+        $p=self::completion($uid,$cid);
+        if(!$p['total']||$p['completed']!==$p['total'])abort(422,'ต้องเรียนครบทุกบทเรียนและผ่านทุกกิจกรรมก่อนรับใบประกาศนียบัตร');
+    }
     public static function issue(int $uid,int $cid): string {
         return DB::transaction(function()use($uid,$cid){
             DB::one('SELECT id FROM courses WHERE id=? FOR UPDATE',[$cid]);
             if(!DB::one('SELECT id FROM enrollments WHERE user_id=? AND course_id=? FOR UPDATE',[$uid,$cid]))abort(403,'คุณยังไม่ได้ลงทะเบียนรายวิชานี้');
-            $p=self::completion($uid,$cid); if(!$p['total']||$p['completed']!==$p['total'])abort(422,'ต้องเรียนครบทุกบทเรียนและผ่านทุกกิจกรรมก่อนรับใบประกาศนียบัตร');
-            if($existing=DB::one('SELECT code FROM certificates WHERE user_id=? AND course_id=?',[$uid,$cid]))return $existing['code'];
+            self::certificateEligibility($uid,$cid);
+            $existing=DB::one('SELECT code,recipient_details_at FROM certificates WHERE user_id=? AND course_id=?',[$uid,$cid]);
+            if($existing && $existing['recipient_details_at'])return $existing['code'];
+            [$school,$grade,$phone,$email]=CertificateRecipient::input();
+            if($existing){
+                DB::run('UPDATE certificates SET school=?,grade=?,phone=?,email=?,recipient_details_at=NOW() WHERE code=?',[$school,$grade,$phone,$email,$existing['code']]);
+                audit('certificate.recipient_saved',$existing['code']);
+                return $existing['code'];
+            }
             $course=self::course($cid);$user=DB::one('SELECT name FROM users WHERE id=?',[$uid]);$code=bin2hex(random_bytes(16));
             $design=CertificateDesign::issuance();
             [$rangeId,$serial,$registration]=CertificateNumbers::allocate();
-            DB::run('INSERT INTO certificates(user_id,course_id,code,recipient_name,course_title,hours,institution,signatory,design_snapshot,number_range_id,serial_number,registration_number) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',[$uid,$cid,$code,$user['name'],$course['title'],$course['hours'],$design['institution'],$design['signatory'],$design['design_snapshot'],$rangeId,$serial,$registration]);
+            DB::run('INSERT INTO certificates(user_id,course_id,code,recipient_name,course_title,hours,institution,signatory,design_snapshot,number_range_id,serial_number,registration_number,school,grade,phone,email,recipient_details_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NOW())',[$uid,$cid,$code,$user['name'],$course['title'],$course['hours'],$design['institution'],$design['signatory'],$design['design_snapshot'],$rangeId,$serial,$registration,$school,$grade,$phone,$email]);
             audit('certificate.issued',$code);return $code;
         });
     }

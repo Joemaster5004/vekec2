@@ -14,6 +14,17 @@ foreach(['javascript:alert(1)','java&#x0a;script:alert(1)','data:text/html,bad',
 check(str_contains(RichText::sanitize('<a href="https://example.com" target="_blank" onclick="bad()">link</a>'),'rel="noopener noreferrer"'),'external links isolate opener');
 foreach(['data:image/png;base64,AAAA','https://example.com/p.png','/media/images/fake.svg','/media/images/../bad.png',$path.'?x=1'] as $src)check(RichText::sanitize('<img src="'.$src.'">')==='','reject noncanonical image URL');
 check(RichText::sanitize('<img onerror="bad()" src="'.$path.'" alt="A &amp; B">')==='<img src="'.$path.'" alt="A &amp; B">','canonical image and escaped alt survive');
+foreach (['1%','25%','37%','100%'] as $width) {
+    foreach (['left','center','right'] as $align) {
+        $image='<img src="'.$path.'" alt="ภาพ" width="'.$width.'" data-image-align="'.$align.'">';
+        check(RichText::sanitize($image)===$image,'image size and position survive sanitization '.$width.' '.$align);
+        check(RichText::sanitize(RichText::sanitize($image))===$image,'image settings sanitization is idempotent');
+    }
+}
+foreach (['0%','101%','-1%','1.5%','50px','50% evil','100%;position:fixed','01%'] as $width) {
+    check(RichText::sanitize('<img src="'.$path.'" width="'.$width.'" data-image-align="evil" height="5" style="position:fixed" onclick="bad()">')==='<img src="'.$path.'">','unsafe image settings removed '.$width);
+}
+check(RichText::imagePaths('<img src="'.$path.'" width="50%" data-image-align="center">')===[basename($path)],'formatted image retains reference validation');
 check(RichText::imagePaths('<img src="'.$path.'"><img src="'.$path.'">')===[basename($path)],'image references are deduplicated basenames');
 check(RichText::render("<b>literal</b>\nline",'text')==="&lt;b&gt;literal&lt;/b&gt;<br />\nline",'legacy plaintext never becomes HTML');
 $input='<p class="ql-align-right"><a href="https://example.com?a=1&amp;b=2">link</a><img src="'.$path.'" alt="&quot;"></p>';

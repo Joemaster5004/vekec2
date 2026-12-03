@@ -77,7 +77,7 @@ preview=guest.request(f'/courses/{cid}');expect(preview,200,'preview syllabus be
 expect(student.request(f'/courses/{cid}/enroll',{}),303,'enroll student')
 expect(student.request(f'/courses/{cid}/enroll',{}),303,'duplicate enrollment idempotent')
 expect(student.request(f'/learn/{quiz}'),403,'sequential quiz locked')
-expect(student.request(f'/courses/{cid}/certificate',{}),422,'premature certificate rejected')
+expect(student.request(f'/courses/{cid}/certificate',{'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'}),422,'premature certificate rejected')
 expect(teacher.request(f'/teach/{cid}/lessons',{'kind':'article','title':'late','body':'late'}),409,'curriculum frozen once enrolled')
 expect(student.request(f'/learn/{article}'),200,'article accessible')
 expect(student.request(f'/learn/{article}/complete',{}),303,'article completion')
@@ -95,9 +95,9 @@ sid=int(re.search(r'action="/teach/submissions/(\d+)/grade"',page[1]).group(1))
 expect(other.request(f'/teach/submissions/{sid}/grade',{'score':'100'}),403,'other teacher cannot grade')
 expect(teacher.request(f'/teach/submissions/{sid}/grade',{'score':'101'}),422,'out of range grade rejected')
 expect(teacher.request(f'/teach/submissions/{sid}/grade',{'score':'85','feedback':'ผ่านกิจกรรม'}),303,'teacher grades assignment')
-r=student.request(f'/courses/{cid}/certificate',{});expect(r,303,'issue certificate after passing');cert=r[2]['Location']
+r=student.request(f'/courses/{cid}/certificate',{'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'});expect(r,303,'issue certificate after passing');cert=r[2]['Location']
 expect(student.request(cert),200,'printable certificate renders')
-r2=student.request(f'/courses/{cid}/certificate',{});assert_true(r2[2]['Location']==cert,'certificate issuance idempotent')
+r2=student.request(f'/courses/{cid}/certificate',{'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'});assert_true(r2[2]['Location']==cert,'certificate issuance idempotent')
 expect(guest.request(cert.replace('/certificate/','/verify/')),200,'public certificate verification')
 expect(other.request(cert),403,'other user cannot download private certificate')
 expect(teacher.request(f'/teach/submissions/{sid}/grade',{'score':'10'}),409,'cannot change grade after certification')
@@ -125,10 +125,10 @@ expect(student.request(f'/learn/{vid}/complete',{}),422,'manual video completion
 expect(guest.request(f'/media/{vid}/video'),303,'anonymous media access rejected')
 start=student.request(f'/api/lessons/{vid}/video/start',{});expect(start,200,'video tracking starts');video_token=json.loads(start[1])['token']
 r=student.request(f'/api/lessons/{vid}/video/tick',{'token':video_token,'position':'8'});assert_true(json.loads(r[1])['reset'] and not json.loads(r[1])['completed'],'forged instant watch rejected')
-expect(student.request(f'/courses/{vidcid}/certificate',{}),422,'video certificate remains locked')
+expect(student.request(f'/courses/{vidcid}/certificate',{'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'}),422,'video certificate remains locked')
 time.sleep(4);r=student.request(f'/api/lessons/{vid}/video/tick',{'token':video_token,'position':'4'});assert_true(not json.loads(r[1])['completed'],'partial video remains incomplete')
 time.sleep(4);r=student.request(f'/api/lessons/{vid}/video/tick',{'token':video_token,'position':'8'});assert_true(json.loads(r[1])['completed'],'video completes after elapsed watching')
-expect(student.request(f'/courses/{vidcid}/certificate',{}),303,'video certificate eligible after completion')
+expect(student.request(f'/courses/{vidcid}/certificate',{'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'}),303,'video certificate eligible after completion')
 from category_checks import run as category_checks
 category_checks(admin,teacher,student,guest,course,suffix,expect,assert_true,id_from_redirect)
 from pagination_http_checks import run as pagination_checks

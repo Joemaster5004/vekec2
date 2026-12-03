@@ -86,7 +86,7 @@ def run(admin, teacher, other, student, guest, course, suffix, expect, assert_tr
     expect(teacher.request(f'/teach/{cid}/status', {'status': 'published'}), 303, 'publish emblem course')
     expect(student.request(f'/courses/{cid}/enroll', {}), 303, 'enroll in emblem course')
     expect(student.request(f'/learn/{lid}/complete', {}), 303, 'complete emblem lesson')
-    issued = student.request(f'/courses/{cid}/certificate', {})
+    issued = student.request(f'/courses/{cid}/certificate', {'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'})
     expect(issued, 303, 'issue certificate with uploaded emblem')
     code = issued[2]['Location'].split('/')[-1]
     original = paper(code)
@@ -105,7 +105,7 @@ def run(admin, teacher, other, student, guest, course, suffix, expect, assert_tr
     expect(admin.request(base + '/emblem'), 404, 'default emblem has no uploaded image endpoint')
     assert_true('class="cert-default-emblem" >' in admin.request(base + '/preview')[1], 'default award icon is visible again')
     assert_true(student.request(f'/certificate/{code}/emblem')[2]['Content-Disposition'] == first_filename, 'restoring default retains image for already-issued certificates')
-    assert_true(student.request(f'/courses/{cid}/certificate', {})[2]['Location'] == '/certificate/' + code, 'repeat issuance retains emblem snapshot')
+    assert_true(student.request(f'/courses/{cid}/certificate', {'school':'โรงเรียนทดสอบ','grade':'ม.6','phone':'0812345678','email':'learner@example.invalid','consent':'1'})[2]['Location'] == '/certificate/' + code, 'repeat issuance retains emblem snapshot')
     expect(save(dict(keep, emblem_path='../private.png'), content=None), 303, 'posted storage path does not replace emblem')
     expect(admin.request(base + '/emblem'), 404, 'forged stored image path is ignored')
     expect(save(dict(design, emblem_size='12')), 303, 'leave maximum-size emblem in test environment for visual QA')
